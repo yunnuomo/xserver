@@ -258,7 +258,8 @@ dixChangeWindowProperty(ClientPtr pClient, WindowPtr pWin, Atom property,
 {
     PropertyPtr pProp;
     PropertyRec savedProp;
-    int sizeInBytes, totalSize, rc;
+    int sizeInBytes, rc;
+    size_t totalSize;
     unsigned char *data;
     Mask access_mode;
 
@@ -329,22 +330,30 @@ dixChangeWindowProperty(ClientPtr pClient, WindowPtr pWin, Atom property,
             /* do nothing */
         }
         else if (mode == PropModeAppend) {
-            data = xallocarray(pProp->size + len, sizeInBytes);
+            unsigned long total = pProp->size + len;
+
+            if (total < pProp->size)
+                return BadAlloc;
+            data = xallocarray(total, sizeInBytes);
             if (!data)
                 return BadAlloc;
             memcpy(data, pProp->data, pProp->size * sizeInBytes);
             memcpy(data + pProp->size * sizeInBytes, value, totalSize);
             pProp->data = data;
-            pProp->size += len;
+            pProp->size = total;
         }
         else if (mode == PropModePrepend) {
-            data = xallocarray(len + pProp->size, sizeInBytes);
+            unsigned long total = len + pProp->size;
+
+            if (total < pProp->size)
+                return BadAlloc;
+            data = xallocarray(total, sizeInBytes);
             if (!data)
                 return BadAlloc;
             memcpy(data + totalSize, pProp->data, pProp->size * sizeInBytes);
             memcpy(data, value, totalSize);
             pProp->data = data;
-            pProp->size += len;
+            pProp->size = total;
         }
 
         /* Allow security modules to check the new content */
