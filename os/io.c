@@ -520,6 +520,8 @@ InsertFakeRequest(ClientPtr client, char *data, int count)
     oci->bufptr += oci->lenLastReq;
     oci->lenLastReq = 0;
     gotnow = oci->bufcnt + oci->buffer - oci->bufptr;
+    if (count < 0 || gotnow > INT_MAX - count)
+        return FALSE;
     if ((gotnow + count) > oci->size) {
         char *ibuf;
 
