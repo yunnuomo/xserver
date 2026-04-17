@@ -376,9 +376,11 @@ ProcXFixesGetCursorImage(ClientPtr client)
     GetSpritePosition(PickPointer(client), &x, &y);
     width = pCursor->bits->width;
     height = pCursor->bits->height;
+    if (width != 0 && height > INT_MAX / width)
+        return BadAlloc;
     npixels = width * height;
     rep = calloc(1,
-                 sizeof(xXFixesGetCursorImageReply) + npixels * sizeof(CARD32));
+                 sizeof(xXFixesGetCursorImageReply) + (size_t) npixels * sizeof(CARD32));
     if (!rep)
         return BadAlloc;
 
@@ -520,12 +522,14 @@ ProcXFixesGetCursorImageAndName(ClientPtr client)
     GetSpritePosition(PickPointer(client), &x, &y);
     width = pCursor->bits->width;
     height = pCursor->bits->height;
+    if (width != 0 && height > INT_MAX / width)
+        return BadAlloc;
     npixels = width * height;
     name = pCursor->name ? NameForAtom(pCursor->name) : "";
     nbytes = strlen(name);
     nbytesRound = pad_to_int32(nbytes);
     rep = calloc(1, sizeof(xXFixesGetCursorImageAndNameReply) +
-                 npixels * sizeof(CARD32) + nbytesRound);
+                 (size_t) npixels * sizeof(CARD32) + nbytesRound);
     if (!rep)
         return BadAlloc;
 
