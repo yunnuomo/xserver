@@ -197,8 +197,14 @@ RRChangeOutputProperty(RROutputPtr output, Atom property, Atom type,
     new_value = *prop_value;
     if (mode == PropModeReplace)
         total_len = len;
-    else
+    else {
         total_len = prop_value->size + len;
+        if (total_len < prop_value->size) {
+            if (add)
+                RRDestroyOutputProperty(prop);
+            return BadAlloc;
+        }
+    }
 
     if (mode == PropModeReplace || len > 0) {
         void *new_data = NULL, *old_data = NULL;
