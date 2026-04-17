@@ -237,12 +237,12 @@ DefaultFindSubRes(void *value, FindAllRes func, void *cdata)
 static unsigned long
 GetDrawableBytes(DrawablePtr drawable)
 {
-    int bytes = 0;
+    unsigned long bytes = 0;
 
     if (drawable)
     {
-        int bytesPerPixel = drawable->bitsPerPixel >> 3;
-        int numberOfPixels = drawable->width * drawable->height;
+        unsigned long bytesPerPixel = drawable->bitsPerPixel >> 3;
+        unsigned long numberOfPixels = (unsigned long)drawable->width * drawable->height;
         bytes = numberOfPixels * bytesPerPixel;
     }
 
