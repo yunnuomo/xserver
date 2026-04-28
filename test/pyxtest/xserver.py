@@ -53,7 +53,13 @@ class XServerProcess:
             )
             valgrind = False
         self.valgrind = valgrind
-        self.valgrind_suppressions = valgrind_suppressions
+        if valgrind_suppressions is None:
+            default_supp = Path(__file__).resolve().parent / "valgrind.suppressions"
+            self.valgrind_suppressions = (
+                default_supp if default_supp.is_file() else None
+            )
+        else:
+            self.valgrind_suppressions = valgrind_suppressions
         self.server_path = server_path or self._find_server()
         self.extra_args = extra_args or []
         self.log_file = log_file
@@ -259,6 +265,7 @@ class XServerProcess:
             "--leak-check=full",
             "--track-origins=yes",
             "--show-reachable=no",
+            "--gen-suppressions=all",
             f"--error-exitcode={self.VALGRIND_ERROR_EXIT}",
             "--xml=yes",
             f"--xml-file={self._valgrind_xml_file.name}",

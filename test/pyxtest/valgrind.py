@@ -1,12 +1,34 @@
 # SPDX-License-Identifier: MIT
 #
-# Valgrind XML output parser for extracting memory errors.
+# Valgrind XML output parser for extracting memory errors and suppressions.
 
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
+
+
+def _suppression_from_element(elem: ET.Element) -> str:
+    """Format a ``<suppression>`` XML element as a suppression file entry."""
+    name = elem.findtext("sname", "")
+    kind = elem.findtext("skind", "")
+    auxiliary = elem.findtext("skaux")
+
+    lines = ["{", f"   {name}", f"   {kind}"]
+    if auxiliary:
+        lines.append(f"   {auxiliary}")
+    for sframe in elem.iter("sframe"):
+        fun = sframe.findtext("fun")
+        obj = sframe.findtext("obj")
+        if fun is not None:
+            lines.append(f"   fun:{fun}")
+        elif obj is not None:
+            lines.append(f"   obj:{obj}")
+        else:
+            lines.append("   ...")
+    lines.append("}")
+    return "\n".join(lines)
 
 
 @dataclass
@@ -16,12 +38,16 @@ class ValgrindError:
     kind: str  # e.g. "InvalidRead", "InvalidWrite"
     what: str  # human-readable description
     stack_frames: list[tuple[str, str | None, str | None]]  # (func, file, line)
+    suppression: str | None = None  # ready-to-paste suppression file entry
 
     def __str__(self):
         lines = [f"{self.kind}: {self.what}"]
         for func, srcfile, line in self.stack_frames[:8]:
             loc = f" ({srcfile}:{line})" if srcfile else ""
             lines.append(f"    at {func}{loc}")
+        if self.suppression:
+            lines.append("")
+            lines.append(self.suppression)
         return "\n".join(lines)
 
     @classmethod
@@ -58,6 +84,11 @@ class ValgrindError:
                     line = frame.findtext("line", "")
                     frames.append((fn, srcfile, line))
 
-            errors.append(ValgrindError(kind, what, frames))
+            suppression = None
+            supp_elem = error_elem.find("suppression")
+            if supp_elem is not None:
+                suppression = _suppression_from_element(supp_elem)
+
+            errors.append(ValgrindError(kind, what, frames, suppression))
 
         return errors
