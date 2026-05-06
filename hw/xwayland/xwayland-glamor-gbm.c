@@ -1707,6 +1707,21 @@ xwl_glamor_gbm_init_main_dev(struct xwl_screen *xwl_screen)
     return TRUE;
 }
 
+void
+xwl_glamor_gbm_cleanup_egl(struct xwl_screen *xwl_screen)
+{
+    if (!xwl_screen->glamor)
+        return;
+
+    if (xwl_screen->egl_display != EGL_NO_DISPLAY) {
+        xwl_glamor_maybe_destroy_context(xwl_screen);
+        eglTerminate(xwl_screen->egl_display);
+        xwl_screen->egl_display = EGL_NO_DISPLAY;
+    }
+
+    xwl_glamor_gbm_cleanup(xwl_screen);
+}
+
 Bool
 xwl_glamor_gbm_init_egl(struct xwl_screen *xwl_screen)
 {
@@ -1845,7 +1860,7 @@ skip_drm_auth:
 
     return TRUE;
 error:
-    xwl_glamor_gbm_cleanup(xwl_screen);
+    xwl_glamor_gbm_cleanup_egl(xwl_screen);
     return FALSE;
 }
 
