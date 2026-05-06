@@ -140,7 +140,6 @@ RRChangeProviderProperty(RRProviderPtr provider, Atom property, Atom type,
     RRPropertyPtr prop;
     rrScrPrivPtr pScrPriv = rrGetScrPriv(provider->pScreen);
     int size_in_bytes;
-    int total_size;
     unsigned long total_len;
     RRPropertyValuePtr prop_value;
     RRPropertyValueRec new_value;
@@ -174,19 +173,19 @@ RRChangeProviderProperty(RRProviderPtr provider, Atom property, Atom type,
     new_value = *prop_value;
     if (mode == PropModeReplace)
         total_len = len;
-    else
+    else {
         total_len = prop_value->size + len;
+        if (total_len < prop_value->size) {
+            if (add)
+                RRDestroyProviderProperty(prop);
+            return BadAlloc;
+        }
+    }
 
     if (mode == PropModeReplace || len > 0) {
         void *new_data = NULL, *old_data = NULL;
-        if (total_len > MAXINT / size_in_bytes) {
-            if (add)
-                RRDestroyProviderProperty(prop);
-            return BadValue;
-        }
-        total_size = total_len * size_in_bytes;
-        new_value.data = (void *) malloc(total_size);
-        if (!new_value.data && total_size) {
+        new_value.data = xallocarray(total_len, size_in_bytes);
+        if (!new_value.data && total_len) {
             if (add)
                 RRDestroyProviderProperty(prop);
             return BadAlloc;

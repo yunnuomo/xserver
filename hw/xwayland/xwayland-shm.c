@@ -260,6 +260,8 @@ xwl_shm_create_pixmap(ScreenPtr screen,
         return fbCreatePixmap(screen, width, height, depth, hint);
 
     stride = PixmapBytePad(width, depth);
+    if (height != 0 && stride > SIZE_MAX / height)
+        return NULL;
     size = stride * height;
     /* Size in the protocol is an integer, make sure we don't exceed
      * INT32_MAX or else the Wayland compositor will raise an error and

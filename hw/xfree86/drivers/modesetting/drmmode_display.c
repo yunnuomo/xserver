@@ -2512,6 +2512,13 @@ drmmode_crtc_create_planes(xf86CrtcPtr crtc, int num)
         drmmode_crtc->num_formats = best_kplane->count_formats;
         drmmode_crtc->formats = calloc(best_kplane->count_formats,
                                        sizeof(drmmode_format_rec));
+        if (!drmmode_crtc->formats) {
+            drmmode_crtc->num_formats = 0;
+            drmModeFreePlane(best_kplane);
+            drmmode_prop_info_free(tmp_props, DRMMODE_PLANE__COUNT);
+            drmModeFreePlaneResources(kplane_res);
+            return;
+        }
         if (!populate_format_modifiers(crtc, best_kplane, blob_id)) {
             for (i = 0; i < best_kplane->count_formats; i++)
                 drmmode_crtc->formats[i].format = best_kplane->formats[i];
@@ -3041,6 +3048,9 @@ drmmode_output_create_resources(xf86OutputPtr output)
     drmmode_ptr drmmode = drmmode_output->drmmode;
     drmModePropertyPtr drmmode_prop;
     int i, j, err;
+
+    if (!mode_output)
+        return;
 
     drmmode_output->props =
         calloc(mode_output->count_props, sizeof(drmmode_prop_rec));
@@ -3693,7 +3703,10 @@ drmmode_xf86crtc_resize(ScrnInfoPtr scrn, int width, int height)
     }
 
     if (drmmode->shadow_enable) {
-        uint32_t size = scrn->displayWidth * scrn->virtualY * cpp;
+        size_t size = (size_t) scrn->displayWidth * scrn->virtualY * cpp;
+        if (scrn->displayWidth != 0 && scrn->virtualY != 0 &&
+            size / scrn->virtualY / cpp != (size_t) scrn->displayWidth)
+            goto fail;
         new_pixels = calloc(1, size);
         if (new_pixels == NULL)
             goto fail;
@@ -3702,8 +3715,12 @@ drmmode_xf86crtc_resize(ScrnInfoPtr scrn, int width, int height)
     }
 
     if (drmmode->shadow_enable2) {
-        uint32_t size = scrn->displayWidth * scrn->virtualY * cpp;
-        void *fb2 = calloc(1, size);
+        size_t size = (size_t) scrn->displayWidth * scrn->virtualY * cpp;
+        void *fb2;
+        if (scrn->displayWidth != 0 && scrn->virtualY != 0 &&
+            size / scrn->virtualY / cpp != (size_t) scrn->displayWidth)
+            goto fail;
+        fb2 = calloc(1, size);
         free(drmmode->shadow_fb2);
         drmmode->shadow_fb2 = fb2;
     }
@@ -4135,6 +4152,13 @@ drmmode_crtc_upgrade_lut(xf86CrtcPtr crtc, int num)
     assert(drmmode_crtc->props[DRMMODE_CRTC_GAMMA_LUT_SIZE].prop_id);
 
     size = drmmode_crtc->props[DRMMODE_CRTC_GAMMA_LUT_SIZE].value;
+
+    if (size > 16384) {
+        xf86DrvMsg(crtc->scrn->scrnIndex, X_ERROR,
+                   "Gamma LUT size %lld is unreasonably large on CRTC %d\n",
+                   (long long)size, num);
+        return FALSE;
+    }
 
     if (size != crtc->gamma_size) {
         ScrnInfoPtr pScrn = crtc->scrn;

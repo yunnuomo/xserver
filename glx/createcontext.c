@@ -119,7 +119,8 @@ __glXDisp_CreateContextAttribsARB(__GLXclientState * cl, GLbyte * pc)
     const unsigned expected_size = (sz_xGLXCreateContextAttribsARBReq
                                     + (req->numAttribs * 8)) / 4;
 
-    if (req->length != expected_size)
+    if (req->numAttribs > (UINT32_MAX - sz_xGLXCreateContextAttribsARBReq) / 8 ||
+        req->length != expected_size)
         return BadLength;
 
     /* The GLX_ARB_create_context spec says:

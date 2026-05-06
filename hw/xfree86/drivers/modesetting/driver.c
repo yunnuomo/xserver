@@ -1804,9 +1804,17 @@ CreateScreenResources(ScreenPtr pScreen)
         pixels = ms->drmmode.shadow_fb;
 
     if (ms->drmmode.shadow_enable2) {
-        ms->drmmode.shadow_fb2 = calloc(1, pScrn->displayWidth * pScrn->virtualY * ((pScrn->bitsPerPixel + 7) >> 3));
-        if (!ms->drmmode.shadow_fb2)
+        int cpp = (pScrn->bitsPerPixel + 7) >> 3;
+        size_t size = (size_t) pScrn->displayWidth * pScrn->virtualY * cpp;
+
+        if (pScrn->displayWidth != 0 && pScrn->virtualY != 0 &&
+            size / pScrn->virtualY / cpp != (size_t) pScrn->displayWidth)
             ms->drmmode.shadow_enable2 = FALSE;
+        else {
+            ms->drmmode.shadow_fb2 = calloc(1, size);
+            if (!ms->drmmode.shadow_fb2)
+                ms->drmmode.shadow_enable2 = FALSE;
+        }
     }
 
     if (!pScreen->ModifyPixmapHeader(rootPixmap, -1, -1, -1, -1, -1, pixels))
@@ -2020,12 +2028,17 @@ ScreenInit(ScreenPtr pScreen, int argc, char **argv)
         return FALSE;
 
     if (ms->drmmode.shadow_enable) {
-        ms->drmmode.shadow_fb =
-            calloc(1,
-                   pScrn->displayWidth * pScrn->virtualY *
-                   ((pScrn->bitsPerPixel + 7) >> 3));
-        if (!ms->drmmode.shadow_fb)
+        int cpp = (pScrn->bitsPerPixel + 7) >> 3;
+        size_t size = (size_t) pScrn->displayWidth * pScrn->virtualY * cpp;
+
+        if (pScrn->displayWidth != 0 && pScrn->virtualY != 0 &&
+            size / pScrn->virtualY / cpp != (size_t) pScrn->displayWidth)
             ms->drmmode.shadow_enable = FALSE;
+        else {
+            ms->drmmode.shadow_fb = calloc(1, size);
+            if (!ms->drmmode.shadow_fb)
+                ms->drmmode.shadow_enable = FALSE;
+        }
     }
 
     miClearVisualTypes();
